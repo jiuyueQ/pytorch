@@ -7,6 +7,7 @@ Anything here only deals with torch objects, e.g. "dtype" is a torch.dtype insta
 from __future__ import annotations
 
 import functools
+import warnings
 from typing import Concatenate, ParamSpec, TYPE_CHECKING, TypeVar
 
 import torch
@@ -474,6 +475,22 @@ def median(
     overwrite_input: bool = False,
     keepdims: bool = False,
 ) -> torch.Tensor:
+    if a.numel() == 0:
+        # NumPy takes the mean of the empty middle slice. torch.quantile
+        # rejects empty inputs even when the reduction has no output elements.
+        if axis is not None:
+            axis = _util.allow_only_single_axis(
+                _util.normalize_axis_tuple(axis, a.ndim)
+            )
+        result = a.mean(dim=axis, keepdim=keepdims, dtype=_atleast_float(None, a.dtype))
+        if axis is None or a.shape[axis] == 0:
+            warnings.warn("Mean of empty slice", RuntimeWarning, stacklevel=3)
+            if result.numel():
+                warnings.warn(
+                    "invalid value encountered in divide", RuntimeWarning, stacklevel=3
+                )
+        return result
+
     return quantile(
         a,
         torch.as_tensor(0.5),

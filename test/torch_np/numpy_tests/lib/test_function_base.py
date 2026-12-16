@@ -3734,7 +3734,6 @@ class TestMedian(TestCase):
         # no axis
         assert_equal(np.median(a).ndim, 0)
 
-    @xpassIfTorchDynamo_np  # (reason="median: torch.quantile does not handle empty tensors")
     @skipif(IS_WASM, reason="fp errors don't work correctly")
     def test_empty(self):
         # mean(empty array) emits two warnings: empty slice and divide by 0
@@ -3764,6 +3763,14 @@ class TestMedian(TestCase):
             warnings.filterwarnings("always", "", RuntimeWarning)
             assert_equal(np.median(a, axis=2), b)
             assert_(w[0].category is RuntimeWarning)
+
+    def test_empty_keepdims_out(self):
+        a = np.empty((2, 0), dtype=np.int64)
+        out = np.empty((2, 1))
+        with pytest.warns(RuntimeWarning):
+            result = np.median(a, axis=-1, keepdims=True, out=out)
+        self.assertIs(result, out)
+        assert_equal(result, np.full((2, 1), np.nan))
 
     @xpassIfTorchDynamo_np  # (reason="median: tuple axes not implemented")
     def test_extended_axis(self):
